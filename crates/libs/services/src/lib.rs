@@ -240,6 +240,24 @@ impl<'a> Service<'a> {
         (write.as_deref_mut().unwrap())(self, command);
     }
 
+    /// Updates the accpeted commands of the running service.
+    pub fn update_accepted_commands(&self, accept: u32) -> Result<(), &'static str> {
+        let mut writer = self.status.write().unwrap();
+        writer.dwControlsAccepted |= accept;
+
+        // Makes a copy to avoid holding a lock while calling `SetServiceStatus`.
+        let status: SERVICE_STATUS = *writer;
+        drop(writer);
+
+        unsafe {
+            if SetServiceStatus(self.handle(), &status) == 0 {
+                return Err("Failed to update service status");
+            }
+        }
+
+        Ok(())
+    }
+
     /// Low-level dispatcher to send control commands directly to the service.
     pub fn handler(&self, control: u32, event_type: u32, event_data: *const c_void) -> u32 {
         handler(
